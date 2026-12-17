@@ -6,7 +6,7 @@
 import csv, json, sys, time, urllib.request, datetime as dt
 from pathlib import Path
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent.parent   # リポジトリの直下
 DATA = ROOT / "data"; OUT = ROOT / "output"
 DATA.mkdir(exist_ok=True); OUT.mkdir(exist_ok=True)
 

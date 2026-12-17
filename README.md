@@ -35,7 +35,7 @@
 ## 使い方
 
 ```bash
-python3 swing/app.py        # http://127.0.0.1:8765 を開き「調査する」を押す(株価の計算に約4分、AIの調査に10〜20分)
+python3 src/app.py          # http://127.0.0.1:8765 を開き「調査する」を押す(株価の計算に約4分、AIの調査に10〜20分)
 ```
 事前に `claude auth login` で自分のClaudeにログインしておきます。標準ライブラリのみ(追加インストール不要)。
 
@@ -45,7 +45,17 @@ python3 swing/app.py        # http://127.0.0.1:8765 を開き「調査する」�
 - 板の厚みの分布・注文約定の分析・積極売買の傾向は、無料データでは取得できないため使っていません(買い気配/売り気配の数値のみ)
 - 日本株の空売り残高・大株主の売買は、無料データにない分をAIがWeb検索で補います。日本の新しい英数字コード(130Aなど)は対象外です
 - 株価は約5分遅れの無料データです
-- 目標金額などの個人設定は `swing/goal.json`(git管理外)に置くと、画面の下に必要なペースを表示します
+- 目標金額などの個人設定は `goal.json`(git管理外)に置くと、画面の下に必要なペースを表示します
+
+## ディレクトリ構成
+
+| パス | 内容 |
+|---|---|
+| `src/app.py` | 調査アプリ本体 |
+| `src/daytrade.py` | 5分足のデイトレ用バックテスト(旧) |
+| `tests/` | 単体テスト |
+| `docs/` | 開発者向け資料・画像 |
+| `scripts/` | 起動スクリプト |
 
 ## 使用技術
 Python 3 標準ライブラリ(http.server・zoneinfo) / Yahoo Finance 無料API(チャート・決算・指標) / NASDAQ公式の銘柄一覧 / Claude(`claude -p`)
@@ -61,15 +71,14 @@ Yahoo Finance の無料公開チャートAPI（5分足、直近約60日、日本
 
 ## 実行手順
 ```bash
-cd /Users/aki/証券取引
-python3 daytrade.py fetch      # 5分足を data/ に取得
-python3 daytrade.py signal     # 最新のシグナル候補(買い/売り・損切り・利確)を表示
-python3 daytrade.py backtest   # パラメータ比較・銘柄別
-python3 daytrade.py paper      # 仮想資金100万円のペーパートレード
-python3 daytrade.py report     # 上記をまとめて output/report.md を作成
-python3 daytrade.py all        # fetch → report → signal
+python3 src/daytrade.py fetch      # 5分足を data/ に取得
+python3 src/daytrade.py signal     # 最新のシグナル候補(買い/売り・損切り・利確)を表示
+python3 src/daytrade.py backtest   # パラメータ比較・銘柄別
+python3 src/daytrade.py paper      # 仮想資金100万円のペーパートレード
+python3 src/daytrade.py report     # 上記をまとめて output/report.md を作成
+python3 src/daytrade.py all        # fetch → report → signal
 ```
-定期実行は、立会時間中に `python3 daytrade.py fetch && python3 daytrade.py signal` を数分おきに実行します（cron や Claude Code のスケジュール機能）。
+定期実行は、立会時間中に `python3 src/daytrade.py fetch && python3 src/daytrade.py signal` を数分おきに実行します（cron や Claude Code のスケジュール機能）。
 
 ## 戦略（`daytrade.py` の `CFG` で変更可）
 オープニングレンジ(9:00–9:30)を終値で上抜け＋VWAPより上→買い、下抜け＋VWAPより下→売り。損切り=レンジ中値、利確=リスクの1.5倍、15:10に手仕舞い。1銘柄1日1回。
