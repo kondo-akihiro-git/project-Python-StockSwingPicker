@@ -89,7 +89,7 @@ def crumb():
 def summary(mkt, code):
     """決算・指標・株主・空売り・業績予想など(Yahoo Financeの無料データ)。取れない項目は空。"""
     sym = f"{code}.T" if mkt == "JP" else code
-    mods = "price,summaryDetail,defaultKeyStatistics,financialData,incomeStatementHistory,earningsTrend,majorHoldersBreakdown,calendarEvents,recommendationTrend,institutionOwnership"
+    mods = "price,summaryDetail,defaultKeyStatistics,financialData,incomeStatementHistory,incomeStatementHistoryQuarterly,earningsTrend,majorHoldersBreakdown,calendarEvents,recommendationTrend,institutionOwnership"
     for k in range(3):
         try:
             op, cr = crumb()
@@ -118,13 +118,18 @@ def detail_text(c, s, allt):
     pr, sd, ks, fd = s.get("price", {}), s.get("summaryDetail", {}), s.get("defaultKeyStatistics", {}), s.get("financialData", {})
     shares = gv(ks, "sharesOutstanding"); av = gv(sd, "averageVolume"); vol = gv(pr, "regularMarketVolume")
     L.append(f"  値動き: 始値{num(gv(pr,'regularMarketOpen'))} 前日終値{num(gv(pr,'regularMarketPreviousClose'))} 現在値{c['px']:.2f} 出来高{num(vol,'{:,.0f}')}株(平均{num(av,'{:,.0f}')}株) "
-             f"売買代金(20日平均){c['tv']/1e8:,.1f}億円 回転率{pct(av/shares if av and shares else None)} 買い気配{num(gv(sd,'bid'))}×{num(gv(sd,'bidSize'),'{:.0f}')} 売り気配{num(gv(sd,'ask'))}×{num(gv(sd,'askSize'),'{:.0f}')}")
+             f"売買代金(20日平均){c['tv']/1e8:,.1f}億円 回転率{pct(av/shares if av and shares else None)} 本日の値幅{num(gv(pr,'regularMarketDayLow'))}〜{num(gv(pr,'regularMarketDayHigh'))} 買い気配{num(gv(sd,'bid'))}×{num(gv(sd,'bidSize'),'{:.0f}')} 売り気配{num(gv(sd,'ask'))}×{num(gv(sd,'askSize'),'{:.0f}')}")
     L.append(f"  水準: 時価総額{money(gv(sd,'marketCap'), cur)} 株式数{num(shares,'{:,.0f}')} 浮動株{num(gv(ks,'floatShares'),'{:,.0f}')} 売買単位{'100株' if c['mkt']=='JP' else '1株'} "
              f"52週高値{num(gv(sd,'fiftyTwoWeekHigh'))} 52週安値{num(gv(sd,'fiftyTwoWeekLow'))} 上場来高値{num(allt[0])} 上場来安値{num(allt[1])} ベータ{num(gv(sd,'beta'))}")
     L.append(f"  割安度: PER直近{num(gv(sd,'trailingPE'))} 予想{num(gv(ks,'forwardPE') or gv(sd,'forwardPE'))} PBR{num(gv(ks,'priceToBook'))} 配当利回り{pct(gv(sd,'dividendYield'))} 1株配当{num(gv(sd,'dividendRate'))} 配当性向{pct(gv(sd,'payoutRatio'))}")
     inc = (s.get("incomeStatementHistory", {}) or {}).get("incomeStatementHistory", []) or []
     yrs = " → ".join(f"{(x.get('endDate',{}) or {}).get('fmt','?')[:4]}年 売上{money(gv(x,'totalRevenue'),cur)}・純利益{money(gv(x,'netIncome'),cur)}" for x in reversed(inc[:4]))
     L.append(f"  決算書(年次): {yrs or 'データなし'}")
+    q = (s.get("incomeStatementHistoryQuarterly", {}) or {}).get("incomeStatementHistory", []) or []
+    L.append("  決算書(四半期): " + (" → ".join(f"{(x.get('endDate',{}) or {}).get('fmt','?')[:7]} 売上{money(gv(x,'totalRevenue'),cur)}・営業利益{money(gv(x,'operatingIncome'),cur)}・純利益{money(gv(x,'netIncome'),cur)}" for x in reversed(q[:4])) or "データなし"))
+    ni0 = gv(inc[0], "netIncome") if inc else None; eps_prev = ni0 / shares if ni0 and shares else None
+    L.append(f"  前期の利益から見た割安度: 前期の1株利益{num(eps_prev)} 前期PER{num(c['px'] / eps_prev if eps_prev and eps_prev > 0 else None)}")
+    L.append(f"  テクニカル総合: {c['tech']}")
     L.append(f"  成長と利益率: 売上成長{pct(gv(fd,'revenueGrowth'))} 利益成長{pct(gv(fd,'earningsGrowth'))} 営業利益率{pct(gv(fd,'operatingMargins'))} 純利益率{pct(gv(fd,'profitMargins'))} ROE{pct(gv(fd,'returnOnEquity'))} 負債比率{num(gv(fd,'debtToEquity'))}")
     tr = {t.get("period"): t for t in (s.get("earningsTrend", {}) or {}).get("trend", []) or []}
     def est(p):
@@ -134,7 +139,7 @@ def detail_text(c, s, allt):
     ed = ", ".join(dt.datetime.fromtimestamp(x["raw"]).strftime("%Y/%m/%d") for x in ce[:2] if isinstance(x, dict) and "raw" in x)
     L.append(f"  次の決算発表: {ed or 'データなし'}")
     mh = s.get("majorHoldersBreakdown", {}) or {}
-    top = ", ".join(f"{x.get('organization','?')}({pct(gv(x,'pctHeld'))})" for x in ((s.get('institutionOwnership', {}) or {}).get('ownershipList', []) or [])[:4])
+    top = ", ".join(f"{x.get('organization','?')}({pct(gv(x,'pctHeld'))}・{num(gv(x,'position'),'{:,.0f}')}株)" for x in ((s.get('institutionOwnership', {}) or {}).get('ownershipList', []) or [])[:4])
     L.append(f"  需給と株主: 空売り(浮動株比){pct(gv(ks,'shortPercentOfFloat'))} 空売り株数{num(gv(ks,'sharesShort'),'{:,.0f}')}株(前月{num(gv(ks,'sharesShortPriorMonth'),'{:,.0f}')}株) 空売り日数{num(gv(ks,'shortRatio'))} "
              f"機関投資家持株比率{pct(gv(mh,'institutionsPercentHeld'))}(機関{num(gv(mh,'institutionsCount'),'{:.0f}')}社) 内部者比率{pct(gv(mh,'insidersPercentHeld'))} 大株主: {top or 'データなし'}")
     return "\n".join(L)
@@ -166,6 +171,27 @@ def indicators(bars):
     c = [b[4] for b in bars]
     return dict(o=[b[1] for b in bars], h=[b[2] for b in bars], l=[b[3] for b in bars], c=c, v=[b[5] for b in bars],
                 s20=sma(c, 20), s50=sma(c, 50), rsi=rsi(c), atr=atr([b[2] for b in bars], [b[3] for b in bars], c))
+
+def ema(a, n):
+    k = 2 / (n + 1); out = []; v = None
+    for x in a: v = x if v is None else x * k + v * (1 - k); out.append(v)
+    return out
+
+def tech_text(X):
+    """テクニカル指標の総合(MACD・ボリンジャーバンド・ストキャスティクス・移動平均の並び・上昇日と下落日の出来高比)を、AIに渡す文章にする。"""
+    c = X["c"]; i = len(c) - 1; L = []
+    m = [a - b for a, b in zip(ema(c, 12), ema(c, 26))]; sg = ema(m, 9); h = m[i] - sg[i]; hp = m[i - 1] - sg[i - 1]
+    L.append(f"MACD{'が signal を上抜け(買いの合図)' if hp < 0 <= h else 'が signal を下抜け(売りの合図)' if hp > 0 >= h else ('はsignalの上(上向き)' if h > 0 else 'はsignalの下(下向き)')}")
+    w = c[-20:]; mu = sum(w) / 20; sd = (sum((x - mu) ** 2 for x in w) / 20) ** 0.5
+    if sd: L.append(f"ボリンジャーバンド上の位置{(c[i] - (mu - 2 * sd)) / (4 * sd) * 100:.0f}%(0%=下限・100%=上限)・幅{4 * sd / mu * 100:.1f}%")
+    hh = max(X["h"][-14:]); ll = min(X["l"][-14:])
+    if hh > ll: L.append(f"ストキャスティクス{(c[i] - ll) / (hh - ll) * 100:.0f}(80超は買われすぎ、20未満は売られすぎ)")
+    s5, s25, s75 = (sum(c[-n:]) / n for n in (5, 25, 75))
+    L.append("移動平均の並び: " + ("5日>25日>75日(上昇の形)" if s5 > s25 > s75 else "5日<25日<75日(下落の形)" if s5 < s25 < s75 else "入り乱れ") + f"・25日線との差{(c[i] / s25 - 1) * 100:+.1f}%")
+    up = sum(X["v"][j] for j in range(i - 19, i + 1) if c[j] >= c[j - 1]); dn = sum(X["v"][j] for j in range(i - 19, i + 1) if c[j] < c[j - 1])
+    L.append(f"積極売買の傾向(20日の上昇日の出来高÷下落日の出来高){up / dn:.2f}倍" if dn else "積極売買の傾向: 下落日なし")
+    L.append(f"1日の値幅(5日平均){sum((X['h'][j] - X['l'][j]) / c[j] for j in range(i - 4, i + 1)) / 5 * 100:.1f}%")
+    return " / ".join(L)
 
 def entry_rule(X, i):
     s20, s50, a, r = X["s20"][i], X["s50"][i], X["atr"][i], X["rsi"][i]
@@ -220,7 +246,7 @@ def one_symbol(mkt, code, fx, amount):
     return True, dict(mkt=mkt, code=code, name=d["name"], cur=d["cur"], px=px, pj=pj, tv=tv, a=a, c=c, vol=vol, ok=ok, bt=bt, h_=h_, mom=c / X["c"][i - 60] - 1,
                       rsi=X["rsi"][i], vr=(sum(X["v"][i - 4:i + 1]) / 5) / v20 if v20 else 1, tp=px + TP_X * a, stop=px - STOP_X * a,
                       chart=dict(closes=[round(x, 1) for x in X["c"][-25:]], d20=(c / X["s20"][i] - 1) * 100, d50=(c / X["s50"][i] - 1) * 100,
-                                 hi=(c / hi52 - 1) * 100, lo=(c / lo52 - 1) * 100, vr=(sum(X["v"][i - 4:i + 1]) / 5) / v20 if v20 else 1))
+                                 hi=(c / hi52 - 1) * 100, lo=(c / lo52 - 1) * 100, vr=(sum(X["v"][i - 4:i + 1]) / 5) / v20 if v20 else 1), tech=tech_text(X))
 
 def screen(amount, progress):
     fx = usdjpy(); uni = universe(progress); rows = []; valid_jp = []; n = [0]; lock = threading.Lock()
