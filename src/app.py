@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from zoneinfo import ZoneInfo
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent.parent   # リポジトリの直下
 CACHE = ROOT / "cache"; CACHE.mkdir(exist_ok=True)
 PORT = 8765
 AI_MODEL = os.environ.get("SWING_AI_MODEL", "claude-opus-5-5")   # Opus 5.5。上位モデルに変える場合は環境変数で指定

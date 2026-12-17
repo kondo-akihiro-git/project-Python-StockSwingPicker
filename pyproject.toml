@@ -1,0 +1,9 @@
+[project]
+name = "stock-swing-picker"
+version = "0.1.0"
+description = "日本株・米国株の2週間スイング銘柄を順位つきで調査するローカルWebアプリ"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

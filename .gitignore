@@ -1,10 +1,10 @@
-swing/cache/
-swing/server.log
-swing/last_ai.txt
-swing/goal.json
+cache/
+server.log
+last_ai.txt
+goal.json
+data/
+output/
 __pycache__/
 .claude/
 .DS_Store
-output/__pycache__/
-data/
-output/
+.env
